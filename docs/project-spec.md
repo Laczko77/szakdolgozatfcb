@@ -13,7 +13,6 @@ Fullstack webalkalmazás, egy FC Barcelona szurkolói portál, amely egyesíti a
 - **Külső API:** API-Football (api-sports.io) — játékos statisztikák és meccs adatok (FC Barcelona `team_id = 529`)
 - **Fizetés:** Szimulált / demo (nincs valós Stripe integráció)
 - **Nyelv:** Magyar nyelvű felület
-- **Fejlesztés:** Claude Code agent
 - **Deployment:** Vercel (a deploy-t a fejlesztő végzi manuálisan)
 - **Fontok:** Bebas Neue (display/heading, Google Fonts) + DM Sans (body, Google Fonts)
 - **Rich Text Editor:** Tiptap (cikkek szerkesztéséhez az admin panelben)

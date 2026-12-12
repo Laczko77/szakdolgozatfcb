@@ -7,13 +7,13 @@ import {
 } from '@/lib/api-utils'
 import { currentSeasonStartYear } from '@/lib/football-data'
 import {
-  ApiFootballConfigError,
-  ApiFootballRequestError,
+  SofascoreConfigError,
+  SofascoreRequestError,
   getPlayerStats,
   getSofascoreSquad,
   type PlayerStatsPayload,
   type SofascoreSquadEntryNormalised,
-} from '@/lib/api-football'
+} from '@/lib/sofascore'
 import type { Json, TablesInsert } from '@/types/database'
 
 /**
@@ -269,13 +269,13 @@ function sanitizeStats(
 
 /** Map a Sofascore lib error to a HTTP response with a Hungarian message. */
 function mapSofascoreError(err: unknown, label: 'squad' | 'stats'): NextResponse {
-  if (err instanceof ApiFootballConfigError) {
+  if (err instanceof SofascoreConfigError) {
     return errorResponse(
       'A Sofascore RapidAPI kulcs nincs beállítva (SOFASCORE_RAPIDAPI_KEY)',
       503
     )
   }
-  if (err instanceof ApiFootballRequestError) {
+  if (err instanceof SofascoreRequestError) {
     return errorResponse(
       `Sofascore (${label}) nem elérhető: ${err.message}`,
       502

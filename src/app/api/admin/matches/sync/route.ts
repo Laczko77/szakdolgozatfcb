@@ -15,8 +15,8 @@ import {
   type NormalizedMatch,
 } from '@/lib/football-data'
 import {
-  ApiFootballConfigError,
-  ApiFootballRequestError,
+  SofascoreConfigError,
+  SofascoreRequestError,
   findSofascoreEventId,
   getSofascoreBestPlayers,
   getSofascoreGraph,
@@ -30,7 +30,7 @@ import {
   type SofascoreIncident,
   type SofascoreLineupsPayload,
   type SofascoreShotmapEntry,
-} from '@/lib/api-football'
+} from '@/lib/sofascore'
 import { seedFixedSectorsForMatch } from '@/lib/sectors-seed'
 import type { TablesInsert } from '@/types/database'
 
@@ -334,7 +334,7 @@ const cacheKeyFor = (matchId: number) => `match|${matchId}`
 /**
  * Run async tasks in parallel with a bounded concurrency.
  *
- * Mirrors the helper used by `getPlayerStats` in `lib/api-football.ts`:
+ * Mirrors the helper used by `getPlayerStats` in `lib/sofascore.ts`:
  * each task runs once, results are kept in submission order, and a single
  * task rejection does NOT abort the rest — the caller inspects the
  * `PromiseSettledResult` to decide.
@@ -593,11 +593,11 @@ function logSofa(
   // Config errors are surfaced as a single explicit message — re-throwing
   // would abort the entire sync, which is undesirable: matches table upsert
   // succeeded already and the cache pre-warm is a best-effort enhancement.
-  if (err instanceof ApiFootballConfigError) {
+  if (err instanceof SofascoreConfigError) {
     errors.push(`Meccs #${matchId} ${label}: SOFASCORE_RAPIDAPI_KEY missing`)
     return
   }
-  if (err instanceof ApiFootballRequestError) {
+  if (err instanceof SofascoreRequestError) {
     errors.push(`Meccs #${matchId} ${label}: ${err.message}`)
     return
   }

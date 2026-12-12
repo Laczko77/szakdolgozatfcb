@@ -25,10 +25,6 @@
  * reference an FCB match by date and pull the team-level snapshot used by
  * the season match-detail route. football-data.org match IDs and Sofascore
  * event IDs are not shared, so the join is by `startDate` (UTC).
- *
- * Note: file is named `api-football.ts` for historical reasons — the
- * api-football.com provider was retired but the module path is preserved
- * so existing imports (`@/lib/api-football`) keep working without churn.
  */
 
 const SOFASCORE_BASE_URL = 'https://sofascore.p.rapidapi.com'
@@ -59,24 +55,19 @@ const SOFASCORE_SEASON_IDS: Record<
 
 /**
  * Raised when `SOFASCORE_RAPIDAPI_KEY` is missing.
- *
- * Class name is preserved (rather than renamed to `SofascoreConfigError`)
- * so existing catch blocks in the season match route — and any other
- * callers compiled against the previous interface — keep working without
- * changes. The message disambiguates the actual cause.
  */
-export class ApiFootballConfigError extends Error {
+export class SofascoreConfigError extends Error {
   constructor(message = 'SOFASCORE_RAPIDAPI_KEY is not configured') {
     super(message)
-    this.name = 'ApiFootballConfigError'
+    this.name = 'SofascoreConfigError'
   }
 }
 
-export class ApiFootballRequestError extends Error {
+export class SofascoreRequestError extends Error {
   readonly status: number | null
   constructor(message: string, status: number | null = null) {
     super(message)
-    this.name = 'ApiFootballRequestError'
+    this.name = 'SofascoreRequestError'
     this.status = status
   }
 }
@@ -297,7 +288,7 @@ function sofascoreHeaders(apiKey: string): HeadersInit {
 function requireSofascoreKey(): string {
   const apiKey = process.env.SOFASCORE_RAPIDAPI_KEY
   if (!apiKey || apiKey.trim().length === 0) {
-    throw new ApiFootballConfigError('SOFASCORE_RAPIDAPI_KEY is not configured')
+    throw new SofascoreConfigError('SOFASCORE_RAPIDAPI_KEY is not configured')
   }
   return apiKey
 }
@@ -311,7 +302,7 @@ function requireSofascoreKey(): string {
  * with the Sofascore player id and display name — both required to call the
  * per-player statistics endpoint and to build the join key.
  *
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 async function fetchSofascoreSquad(
   apiKey: string
@@ -326,7 +317,7 @@ async function fetchSofascoreSquad(
       cache: 'no-store',
     })
   } catch (err) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       err instanceof Error
         ? `network error contacting Sofascore: ${err.message}`
         : 'network error contacting Sofascore',
@@ -335,7 +326,7 @@ async function fetchSofascoreSquad(
   }
 
   if (!response.ok) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       `Sofascore returned HTTP ${response.status} for /teams/get-squad`,
       response.status
     )
@@ -345,7 +336,7 @@ async function fetchSofascoreSquad(
   try {
     body = (await response.json()) as SofascoreSquadResponse
   } catch (err) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       err instanceof Error
         ? `invalid JSON from Sofascore squad: ${err.message}`
         : 'invalid JSON from Sofascore squad',
@@ -398,8 +389,8 @@ function mapSofascorePosition(
  * membership — the per-player statistics endpoint is then joined by Sofascore
  * player ID, eliminating the previous fragile name-based join.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreSquad(): Promise<SofascoreSquadEntryNormalised[]> {
   const apiKey = requireSofascoreKey()
@@ -415,7 +406,7 @@ export async function getSofascoreSquad(): Promise<SofascoreSquadEntryNormalised
  *     newly-arrived players); or
  *   - the `statistics` block is missing for any other benign reason.
  *
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 async function fetchSofascorePlayerStats(
   playerId: number,
@@ -436,7 +427,7 @@ async function fetchSofascorePlayerStats(
       cache: 'no-store',
     })
   } catch (err) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       err instanceof Error
         ? `network error contacting Sofascore: ${err.message}`
         : 'network error contacting Sofascore',
@@ -445,7 +436,7 @@ async function fetchSofascorePlayerStats(
   }
 
   if (!response.ok) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       `Sofascore returned HTTP ${response.status} for /players/get-statistics`,
       response.status
     )
@@ -496,8 +487,8 @@ function accumulateSofascoreStats(
  * the caller can render zeroes deterministically without separate
  * book-keeping.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors at the squad
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors at the squad
  *         level. Per-player failures are non-fatal: that player gets zero
  *         contribution from the failing tournament.
  */
@@ -509,9 +500,9 @@ export async function getPlayerStats(
 
   const seasonIds = SOFASCORE_SEASON_IDS[season]
   if (!seasonIds) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       `Sofascore season-id mapping is not defined for season ${season}. ` +
-        `Add it to SOFASCORE_SEASON_IDS in src/lib/api-football.ts.`,
+        `Add it to SOFASCORE_SEASON_IDS in src/lib/sofascore.ts.`,
       null
     )
   }
@@ -616,8 +607,8 @@ const SOFASCORE_EVENT_LOOKUP_MAX_PAGES = 12
  * @returns the Sofascore event id, or `null` when no FCB event exists for
  *          that date in the upstream history (legitimate miss — caller
  *          should treat as "stats unavailable").
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function findSofascoreEventId(
   utcDate: string
@@ -638,7 +629,7 @@ export async function findSofascoreEventId(
         cache: 'no-store',
       })
     } catch (err) {
-      throw new ApiFootballRequestError(
+      throw new SofascoreRequestError(
         err instanceof Error
           ? `network error contacting Sofascore: ${err.message}`
           : 'network error contacting Sofascore',
@@ -647,7 +638,7 @@ export async function findSofascoreEventId(
     }
 
     if (!response.ok) {
-      throw new ApiFootballRequestError(
+      throw new SofascoreRequestError(
         `Sofascore returned HTTP ${response.status} for /teams/get-last-matches`,
         response.status
       )
@@ -657,7 +648,7 @@ export async function findSofascoreEventId(
     try {
       body = (await response.json()) as SofascoreEventListResponse
     } catch (err) {
-      throw new ApiFootballRequestError(
+      throw new SofascoreRequestError(
         err instanceof Error
           ? `invalid JSON from Sofascore last-matches: ${err.message}`
           : 'invalid JSON from Sofascore last-matches',
@@ -713,8 +704,8 @@ export async function findSofascoreEventId(
  * @returns the parsed snapshots, or `null` when Sofascore reports an error
  *          envelope or returns no stats payload (both are non-fatal — the
  *          caller logs a warning).
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreMatchStats(
   eventId: number
@@ -730,7 +721,7 @@ export async function getSofascoreMatchStats(
       cache: 'no-store',
     })
   } catch (err) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       err instanceof Error
         ? `network error contacting Sofascore: ${err.message}`
         : 'network error contacting Sofascore',
@@ -742,7 +733,7 @@ export async function getSofascoreMatchStats(
     // 404 here means "no stats published yet for this event" — treat as
     // missing rather than as a hard error so the route can still cache.
     if (response.status === 404) return null
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       `Sofascore returned HTTP ${response.status} for /matches/get-statistics`,
       response.status
     )
@@ -848,7 +839,7 @@ function passAccuracy(
 //   - HTTP 200 with the documented payload on success
 //   - HTTP 200 with `{ "error": { "code": 404, ... } }` envelope when the
 //     event has no data (treated as null / empty)
-//   - non-2xx HTTP statuses are propagated as ApiFootballRequestError
+//   - non-2xx HTTP statuses are propagated as SofascoreRequestError
 // ---------------------------------------------------------------------------
 
 // Public types -------------------------------------------------------------
@@ -1101,7 +1092,7 @@ interface RawTransfersResponse {
  * 200 with its `{ "error": { "code": 404 } }` envelope OR the parser fails;
  * callers translate that into `null` / `[]` per their public contract.
  *
- * @throws {ApiFootballRequestError} on non-2xx HTTP statuses (other than 404
+ * @throws {SofascoreRequestError} on non-2xx HTTP statuses (other than 404
  *         which is mapped to softNotFound) or network errors.
  */
 async function sofascoreGet<T>(
@@ -1118,7 +1109,7 @@ async function sofascoreGet<T>(
       cache: 'no-store',
     })
   } catch (err) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       err instanceof Error
         ? `network error contacting Sofascore: ${err.message}`
         : 'network error contacting Sofascore',
@@ -1131,7 +1122,7 @@ async function sofascoreGet<T>(
   }
 
   if (!response.ok) {
-    throw new ApiFootballRequestError(
+    throw new SofascoreRequestError(
       `Sofascore returned HTTP ${response.status} for ${path}`,
       response.status
     )
@@ -1173,8 +1164,8 @@ function parseJersey(raw: unknown): number | null {
  * (common for very old or future matches) — caller renders an "unavailable"
  * state.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreLineups(
   eventId: number
@@ -1238,8 +1229,8 @@ function extractLineupPlayers(
  * markers). Returns an empty array when the upstream has nothing or returns
  * its 404 envelope.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreIncidents(
   eventId: number
@@ -1283,8 +1274,8 @@ export async function getSofascoreIncidents(
  * Spatial shot data (player, location, body part, xG). Returns an empty
  * array on soft-not-found.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreShotmap(
   eventId: number
@@ -1333,8 +1324,8 @@ function extractCoords(
  * Match momentum chart — minute-by-minute pressure values where positive
  * favors the home side.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreGraph(
   eventId: number
@@ -1362,8 +1353,8 @@ export async function getSofascoreGraph(
 /**
  * "Player of the match" pick for each side, with their Sofascore rating.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreBestPlayers(
   eventId: number
@@ -1406,8 +1397,8 @@ function pickBestPlayer(raw: RawBestPlayer | null): SofascoreBestPlayer | null {
  * FCB season aggregates for a single competition (`tournamentId` /
  * `seasonId`). Returns `null` on soft-not-found.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreTeamStatistics(
   tournamentId: number,
@@ -1514,8 +1505,8 @@ function pickStat(map: Map<string, number>, keys: string[]): number | null {
  * Always returns a payload with both arrays — empty when the upstream has
  * nothing to report.
  *
- * @throws {ApiFootballConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
- * @throws {ApiFootballRequestError} on network / HTTP errors
+ * @throws {SofascoreConfigError} when `SOFASCORE_RAPIDAPI_KEY` is missing
+ * @throws {SofascoreRequestError} on network / HTTP errors
  */
 export async function getSofascoreTransfers(): Promise<SofascoreTransfersPayload> {
   const apiKey = requireSofascoreKey()

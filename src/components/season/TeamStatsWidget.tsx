@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * /api/team/statistics response shape — kept local to avoid pulling the
- * server-only `lib/api-football.ts` types into the client bundle.
+ * server-only `lib/sofascore.ts` types into the client bundle.
  */
 interface SofascoreTeamStatistics {
   goalsScored: number | null;

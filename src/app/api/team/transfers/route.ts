@@ -2,11 +2,11 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { errorResponse } from '@/lib/api-utils'
 import {
-  ApiFootballConfigError,
-  ApiFootballRequestError,
+  SofascoreConfigError,
+  SofascoreRequestError,
   getSofascoreTransfers,
   type SofascoreTransfersPayload,
-} from '@/lib/api-football'
+} from '@/lib/sofascore'
 import { isFresh } from '../../season/_shared'
 
 /**
@@ -98,13 +98,13 @@ export async function GET(_request: NextRequest) {
 // ---------------------------------------------------------------------------
 
 function mapSofascoreError(err: unknown): NextResponse {
-  if (err instanceof ApiFootballConfigError) {
+  if (err instanceof SofascoreConfigError) {
     return errorResponse(
       'A Sofascore API kulcs nincs beállítva (SOFASCORE_RAPIDAPI_KEY)',
       503
     )
   }
-  if (err instanceof ApiFootballRequestError) {
+  if (err instanceof SofascoreRequestError) {
     return errorResponse(
       `Sofascore nem elérhető: ${err.message}`,
       err.status === 429 ? 429 : 503

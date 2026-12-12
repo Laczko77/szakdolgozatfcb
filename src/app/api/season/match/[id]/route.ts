@@ -8,8 +8,8 @@ import {
   type MatchDetails,
 } from '@/lib/football-data'
 import {
-  ApiFootballConfigError,
-  ApiFootballRequestError,
+  SofascoreConfigError,
+  SofascoreRequestError,
   findSofascoreEventId,
   getSofascoreBestPlayers,
   getSofascoreGraph,
@@ -23,7 +23,7 @@ import {
   type SofascoreIncident,
   type SofascoreLineupsPayload,
   type SofascoreShotmapEntry,
-} from '@/lib/api-football'
+} from '@/lib/sofascore'
 import { buildCacheKey, isFresh, mapUpstreamError } from '../../_shared'
 
 /**
@@ -392,8 +392,8 @@ async function resolveSofascoreData(
     }
   } catch (err) {
     if (
-      err instanceof ApiFootballConfigError ||
-      err instanceof ApiFootballRequestError
+      err instanceof SofascoreConfigError ||
+      err instanceof SofascoreRequestError
     ) {
       console.warn(
         `${LOG_PREFIX} Sofascore data fetch failed for match=${matchId}:`,
